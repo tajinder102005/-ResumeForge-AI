@@ -524,7 +524,7 @@ class LatexGenerator:
         if github_url:
             line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{LeetCode}}")
+            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{Coding Profile}}")
         if portfolio_url:
             line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
 
@@ -561,7 +561,7 @@ class LatexGenerator:
         if github_url:
             photo_line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{LeetCode}}")
+            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{Coding Profile}}")
         if portfolio_url:
             photo_line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
 
@@ -650,7 +650,7 @@ class LatexGenerator:
         if github_url:
             sb_contacts.append(f"{{\\color{{accentgold}}\\faGithub}}\\, \\href{{{escape_latex(github_url)}}}{{GitHub}}\\\\[4pt]")
         if leetcode_url:
-            sb_contacts.append(f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex(leetcode_url)}}}{{LeetCode}}\\\\[4pt]")
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex(leetcode_url)}}}{{Coding Profile}}\\\\[4pt]")
         if portfolio_url:
             sb_contacts.append(f"{{\\color{{accentgold}}\\faGlobe}}\\, \\href{{{escape_latex(portfolio_url)}}}{{Portfolio}}\\\\[4pt]")
         sidebar_contact = "\n".join(sb_contacts)

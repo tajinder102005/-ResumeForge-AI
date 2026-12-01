@@ -187,7 +187,7 @@ class LatexCompiler:
             contact_parts.append(f"GitHub: {gh_disp}")
         if contact.leetcode:
             lc_disp = contact.leetcode.replace("https://leetcode.com/u/", "").replace("https://leetcode.com/", "").rstrip("/")
-            contact_parts.append(f"LeetCode: {lc_disp}")
+            contact_parts.append(f"Coding Profile: {lc_disp}")
         portfolio_val = contact.portfolio or contact.website or ""
         if portfolio_val and not any(junk in portfolio_val.lower() for junk in ["socket.io", "express", "react"]):
             ws_disp = portfolio_val.replace("https://", "").replace("http://", "").rstrip("/")

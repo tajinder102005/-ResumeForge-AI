@@ -331,13 +331,13 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
             )}
             {leetcodeUrl && (
               <a
-                href={leetcodeUrl}
+                href={leetcodeUrl.startsWith('http') ? leetcodeUrl : `https://${leetcodeUrl}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center space-x-1 px-2.5 py-0.5 rounded-md bg-amber-950/40 text-amber-300 border border-amber-800/50 hover:bg-amber-900/40 transition-colors"
               >
                 <Code2 className="w-3 h-3 text-amber-400" />
-                <span>LeetCode</span>
+                <span>Coding Profile</span>
               </a>
             )}
             {portfolioUrl && (
@@ -834,7 +834,7 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                   className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
                 >
                   <Code2 className="w-3.5 h-3.5 text-amber-300" />
-                  <span>LeetCode ↗</span>
+                  <span>Coding Profile ↗</span>
                 </a>
               )}
               <a
@@ -1216,7 +1216,7 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                   },
                   {
                     key: 'leetcode' as const,
-                    label: 'LeetCode URL',
+                    label: 'Coding Profile URL',
                     placeholder: 'https://leetcode.com/u/your-username',
                     icon: <Code2 className="w-4 h-4 text-amber-400 absolute left-3 top-2.5 pointer-events-none" />,
                     fullWidth: false,
