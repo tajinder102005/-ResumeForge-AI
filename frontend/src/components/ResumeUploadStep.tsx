@@ -234,13 +234,33 @@ export const ResumeUploadStep: React.FC<ResumeUploadStepProps> = ({
 
           {/* Editable Candidate Details & Profile Links */}
           <div className="my-6 space-y-4">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-white">Your Details & Profile Links</h4>
                 <p className="text-xs text-slate-400">
-                  Extracted from your resume. Edit your Name, Email, Phone, Location, or add/remove any links below before continuing.
+                  Auto-filled from your uploaded file (<span className="text-slate-200 font-medium">{resume.filename}</span>). Other users only see what is in their own resume, or you can clear all fields below.
                 </p>
               </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setContactForm({
+                    name: '',
+                    email: '',
+                    phone: '',
+                    location: '',
+                    linkedin: '',
+                    github: '',
+                    leetcode: '',
+                    portfolio: '',
+                    website: '',
+                  })
+                }
+                className="self-start sm:self-auto text-xs text-rose-300 hover:text-rose-200 border border-rose-500/30 hover:border-rose-500/50 bg-rose-500/10 px-3 py-1.5 rounded-lg flex items-center space-x-1.5 transition-colors cursor-pointer flex-shrink-0"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span>Clear All (Start Blank)</span>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">

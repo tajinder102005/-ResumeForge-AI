@@ -40,8 +40,10 @@ class ResumeExtractor:
     def extract_from_bytes(cls, content: bytes, filename: str) -> ExtractedResume:
         """Extract text from file bytes (PDF or DOCX)."""
         ext = Path(filename).suffix.lower()
+        pdf_links: List[str] = []
         if ext == ".pdf":
             raw_text = cls._extract_from_pdf(content)
+            pdf_links = cls._extract_pdf_links(content)
         elif ext in [".docx", ".doc"]:
             raw_text = cls._extract_from_docx(content)
         elif ext == ".txt":
@@ -52,7 +54,7 @@ class ResumeExtractor:
         cleaned = clean_text(raw_text)
         resume_id = str(uuid.uuid4())
         
-        contact_info = cls._extract_contact_info(cleaned, filename)
+        contact_info = cls._extract_contact_info(cleaned, filename, pdf_links=pdf_links)
         sections = cls._segment_sections(cleaned)
         
         experience = cls._parse_experience(sections.get("experience", ""))
@@ -86,6 +88,21 @@ class ResumeExtractor:
         return "\n".join(text_parts)
 
     @classmethod
+    def _extract_pdf_links(cls, content: bytes) -> List[str]:
+        """Extract clickable URI annotations from PDF pages."""
+        uris: List[str] = []
+        try:
+            with pymupdf.open(stream=content, filetype="pdf") as doc:
+                for page in doc:
+                    for link in page.get_links():
+                        uri = (link.get("uri") or "").strip()
+                        if uri and uri.lower().startswith(("http://", "https://")) and uri not in uris:
+                            uris.append(uri)
+        except Exception:
+            pass
+        return uris
+
+    @classmethod
     def _extract_from_docx(cls, content: bytes) -> str:
         doc = docx.Document(io.BytesIO(content))
         paragraphs = [p.text for p in doc.paragraphs if p.text.strip()]
@@ -98,9 +115,10 @@ class ResumeExtractor:
         return "\n".join(paragraphs)
 
     @classmethod
-    def _extract_contact_info(cls, text: str, filename: str) -> ContactInfo:
+    def _extract_contact_info(cls, text: str, filename: str, pdf_links: Optional[List[str]] = None) -> ContactInfo:
         lines = [line.strip() for line in text.split("\n") if line.strip()]
-        
+        pdf_links = pdf_links or []
+
         email_match = cls.EMAIL_REGEX.search(text)
         email = email_match.group(0) if email_match else ""
         
@@ -108,17 +126,50 @@ class ResumeExtractor:
         phone = phone_match.group(0) if phone_match else ""
         
         linkedin_match = cls.LINKEDIN_REGEX.search(text)
-        linkedin = linkedin_match.group(0) if linkedin_match else None
+        linkedin = linkedin_match.group(0) if linkedin_match else ""
         
         github_match = cls.GITHUB_REGEX.search(text)
-        github = github_match.group(0) if github_match else None
+        github = github_match.group(0) if github_match else ""
 
         leetcode_match = cls.LEETCODE_REGEX.search(text)
-        leetcode = leetcode_match.group(0) if leetcode_match else None
+        leetcode = leetcode_match.group(0) if leetcode_match else ""
 
-        portfolio_match = re.search(r"(?:https?:\/\/)?([a-zA-Z0-9-]+\.(?:vercel\.app|netlify\.app|github\.io|me|dev|app|org|tech|io)(?:\/[^\s,]*)?)", text, re.IGNORECASE)
-        portfolio = portfolio_match.group(0) if portfolio_match else ""
-        if portfolio and not portfolio.startswith("http"):
+        # Check clickable PDF hyperlink annotations for real URLs
+        TECH_NOISE = ("socket.io", "spring.io", "grpc.io", "swagger.io", "shields.io", "draw.io", "node.js", "express.js", "react.js")
+        portfolio = ""
+        for uri in pdf_links:
+            u_low = uri.lower()
+            if "linkedin.com/in/" in u_low and not linkedin:
+                linkedin = uri
+            elif "github.com/" in u_low and "github.io" not in u_low and not github:
+                github = uri
+            elif any(cp in u_low for cp in ("leetcode.com/", "hackerrank.com/", "codechef.com/", "codeforces.com/", "geeksforgeeks.org/")) and not leetcode:
+                leetcode = uri
+            elif not portfolio and not any(t in u_low for t in TECH_NOISE) and not any(d in u_low for d in ("linkedin.com", "github.com", "leetcode.com", "mailto:")):
+                portfolio = uri
+
+        # Fallback regex for explicit http(s) portfolio links in plain text (never match bare tech names like Socket.IO)
+        if not portfolio:
+            portfolio_match = re.search(
+                r"https?:\/\/(?:www\.)?[a-zA-Z0-9-]+\.(?:vercel\.app|netlify\.app|github\.io|me|dev|app|org|tech|io|com|in)(?:\/[^\s,]*)?",
+                text,
+                re.IGNORECASE,
+            )
+            if portfolio_match:
+                cand = portfolio_match.group(0)
+                c_low = cand.lower()
+                if not any(t in c_low for t in TECH_NOISE) and not any(d in c_low for d in ("linkedin.com", "github.com", "leetcode.com")):
+                    portfolio = cand
+
+        for attr_val in (linkedin, github, leetcode, portfolio):
+            pass
+        if linkedin and not linkedin.lower().startswith(("http://", "https://")):
+            linkedin = f"https://{linkedin}"
+        if github and not github.lower().startswith(("http://", "https://")):
+            github = f"https://{github}"
+        if leetcode and not leetcode.lower().startswith(("http://", "https://")):
+            leetcode = f"https://{leetcode}"
+        if portfolio and not portfolio.lower().startswith(("http://", "https://")):
             portfolio = f"https://{portfolio}"
 
         # Candidate name is typically on the very first or second line
