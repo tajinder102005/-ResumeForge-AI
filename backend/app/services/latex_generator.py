@@ -529,9 +529,10 @@ class LatexGenerator:
             line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
 
         sep = " \\quad{\\color{iconblue}\\textbar}\\quad "
-        h_lines = [f"{{\\Huge\\bfseries\\color{{navy}} {candidate_name_esc}}}"]
         if line1_items or line2_items:
-            h_lines.append("\\small")
+            h_lines = [f"{{\\Huge\\bfseries\\color{{navy}} {candidate_name_esc}}}\\\\[7pt]", "\\small"]
+        else:
+            h_lines = [f"{{\\Huge\\bfseries\\color{{navy}} {candidate_name_esc}}}"]
         if line1_items:
             h_lines.append(sep.join(line1_items))
         if line2_items:
@@ -578,23 +579,29 @@ class LatexGenerator:
 
         # Education (1-column standard)
         edu_lines = []
-        for edu in resume.education:
-            inst = edu.institution or ""
-            deg = edu.degree or ""
+        for idx, edu in enumerate(resume.education):
+            inst = (edu.institution or "").strip()
+            deg = (edu.degree or "").strip()
+            if deg.lower() in ["degree / studies", "degree"]:
+                deg = ""
             dates = f"{edu.start_date or ''} -- {edu.end_date or ''}".strip(" -")
             gpa = f"CGPA: {edu.gpa}" if edu.gpa else ""
             cw = ", ".join(edu.highlights) if edu.highlights else ""
 
+            entry_lines = []
             if inst:
                 date_str = f" \\hfill {dates}" if dates else ""
-                edu_lines.append(f"\\textbf{{{escape_latex(inst)}}}{date_str}\\\\")
-                if deg:
-                    gpa_str = f" \\hfill {gpa}" if gpa else ""
-                    edu_lines.append(f"{escape_latex(deg)}{gpa_str}\\\\")
-                if cw:
-                    edu_lines.append(f"\\textit{{Relevant Coursework:}} {escape_latex(cw)}")
+                entry_lines.append(f"\\textbf{{{escape_latex(inst)}}}{date_str}")
+            if deg or gpa:
+                deg_str = escape_latex(deg) if deg else ""
+                gpa_str = f" \\hfill {gpa}" if (deg_str and gpa) else (gpa if gpa else "")
+                entry_lines.append(f"{deg_str}{gpa_str}".strip())
+            if cw:
+                entry_lines.append(f"\\textit{{Relevant Coursework:}} {escape_latex(cw)}")
+            if entry_lines:
+                edu_lines.append("\\\\\n".join(entry_lines))
 
-        education_section = "\n".join(edu_lines)
+        education_section = "\\\\[4pt]\n".join(edu_lines)
 
         # Education (Sidebar compact)
         sidebar_edu_lines = []
@@ -727,8 +734,15 @@ class LatexGenerator:
                 b_stripped = b.strip().lstrip("-*• ")
                 if not b_stripped:
                     continue
-                if clean_bullets and (b_stripped[0].islower() or clean_bullets[-1].endswith((',', 'and', 'with', 'for', 'the', 'or'))):
-                    clean_bullets[-1] = clean_bullets[-1] + " " + b_stripped
+                if clean_bullets and (
+                    clean_bullets[-1].endswith("-")
+                    or b_stripped[0].islower()
+                    or clean_bullets[-1].endswith((',', 'and', 'with', 'for', 'the', 'or', 'under', 'to'))
+                ):
+                    if clean_bullets[-1].endswith("-"):
+                        clean_bullets[-1] = clean_bullets[-1] + b_stripped
+                    else:
+                        clean_bullets[-1] = clean_bullets[-1] + " " + b_stripped
                 else:
                     clean_bullets.append(b_stripped)
 
@@ -752,7 +766,7 @@ class LatexGenerator:
             elif techs_esc:
                 heading = f"\\textbf{{{name_esc}}} \\hfill \\textit{{{techs_esc}}}"
             elif sub_part:
-                heading = f"\\textbf{{{name_esc}}} \\hfill \\textit{{{sub_esc}}}"
+                heading = f"\\textbf{{{name_esc}}} $|$ \\textit{{{sub_esc}}}"
             else:
                 heading = f"\\textbf{{{name_esc}}}"
 
@@ -775,8 +789,25 @@ class LatexGenerator:
             proj_blocks.append(proj_entry)
         projects_section = "\n\n".join(proj_blocks)
 
-        # Achievements Section
-        achievements_list = resume.achievements or []
+        # Achievements Section (merge any wrapped continuation fragments)
+        raw_achievements = resume.achievements or []
+        achievements_list = []
+        for a in raw_achievements:
+            a_str = str(a).strip().lstrip("-*• ")
+            if not a_str:
+                continue
+            if achievements_list and (
+                achievements_list[-1].endswith("-")
+                or a_str[0].islower()
+                or achievements_list[-1].endswith((',', 'and', 'with', 'for', 'the', 'or', 'under', 'to'))
+            ):
+                if achievements_list[-1].endswith("-"):
+                    achievements_list[-1] = achievements_list[-1] + a_str
+                else:
+                    achievements_list[-1] = achievements_list[-1] + " " + a_str
+            else:
+                achievements_list.append(a_str)
+
         if achievements_list:
             ach_bullets = "\n".join([f"  \\item {escape_latex(a)}" for a in achievements_list])
             achieve_section = (

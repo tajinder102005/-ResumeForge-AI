@@ -126,6 +126,22 @@ async def upload_resume(file: UploadFile = File(...)):
         raise HTTPException(status_code=500, detail=f"Failed to process resume file: {str(e)}")
 
 
+@app.post("/api/resume/contact/update")
+def update_extracted_contact(req: UpdateContactRequest):
+    """
+    Allows any user on Stage 1 to review, enter, edit, or clear their Name, Email, Phone, Location,
+    and social/coding profile links before moving to Step 2.
+    """
+    resume = RESUME_STORE.get(req.resume_id) or DatabaseService.get_extracted_resume(req.resume_id)
+    if not resume:
+        raise HTTPException(status_code=404, detail="Resume not found. Please upload your resume first.")
+
+    resume.contact_info = req.contact_info
+    RESUME_STORE[req.resume_id] = resume
+    DatabaseService.save_extracted_resume(resume, resume.filename)
+    return {"success": True, "contact_info": resume.contact_info}
+
+
 @app.post("/api/jd/analyze")
 def analyze_job_description(payload: JobAnalysisRequest):
     """

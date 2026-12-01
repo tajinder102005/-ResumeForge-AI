@@ -325,9 +325,9 @@ class AIService:
             "3. ZERO FABRICATION: NEVER invent metrics, percentages (like 30% or 40%), fake user counts, projects, degrees, or achievements not present in candidate_original_resume.\n"
             f"4. CONTACT INFO: STRICTLY PRESERVE candidate's exact contact info: {contact_summary}. If a field was empty in the candidate resume, keep it empty. NEVER replace the portfolio link with programming libraries like Socket.IO or Express.\n"
             "5. SUMMARY: Exactly 2 technical sentences targeted at the role and company, emphasizing the candidate's actual primary strengths and technologies from candidate_original_resume.\n"
-            "6. EDUCATION: Extract and preserve the candidate's actual education (institution, degree, start_date, end_date, gpa, highlights) directly from candidate_original_resume / raw_resume_text.\n"
+            "6. EDUCATION: Extract and preserve the candidate's actual education (institution, degree, start_date, end_date, gpa, highlights as coursework list) directly from candidate_original_resume / raw_resume_text. NEVER output generic placeholders like 'Degree / Studies'.\n"
             "7. TECHNICAL SKILLS: Categorize the candidate's verified and extracted skills into relevant categories (e.g. Programming Languages, Frameworks & Libraries, Databases & Storage, Cloud & DevOps, Backend & Distributed Systems). CRITICAL: Each category must be a JSON array of strings (e.g. [\"Python\", \"PostgreSQL\"]), NEVER a single comma-separated string. Prioritize skills matching the target role.\n"
-            "8. PROJECTS: Optimize ONLY the candidate's actual projects (and work experience if no separate projects exist) from candidate_original_resume / raw_resume_text. Provide 2-4 impactful bullet points per project inside 'bullet_points' array. Never return empty bullet_points.\n"
+            "8. PROJECTS: Optimize ONLY the candidate's actual projects (and work experience if no separate projects exist) from candidate_original_resume / raw_resume_text. Every project object MUST include: 'name', 'technologies' (array of 3-5 core tools/languages used), and 'bullet_points' (array of 2-4 impactful bullets). Never return empty bullet_points or omit technologies.\n"
             "9. ACHIEVEMENTS: Include an array of verifiable achievements from candidate_original_resume / raw_resume_text (or an empty list if none were provided). Do NOT fabricate awards or certifications.\n"
             "Output strictly valid JSON with keys: contact_info, summary, rebuilt_skills, projects, education, achievements, recommended_project_enhancements, ats_report.\n\n"
             f"{json.dumps(user_content)}"
@@ -501,6 +501,10 @@ class AIService:
                         for ed in raw_edu:
                             if isinstance(ed, dict):
                                 clean_ed = {k: v for k, v in ed.items() if v is not None}
+                                if clean_ed.get("degree", "").strip().lower() in ["degree / studies", "degree"]:
+                                    clean_ed["degree"] = ""
+                                if isinstance(clean_ed.get("highlights"), str):
+                                    clean_ed["highlights"] = [h.strip() for h in clean_ed["highlights"].split(",") if h.strip()]
                                 if clean_ed.get("institution"):
                                     edu_list.append(EducationItem(**clean_ed))
                     if not edu_list and resume.education:

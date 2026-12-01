@@ -244,7 +244,11 @@ export const App: React.FC = () => {
             resume={extractedResume}
             onUploadSuccess={(data) => {
               setExtractedResume(data);
-              setCurrentStep('job');
+            }}
+            onUpdateContact={(contactInfo) => {
+              if (extractedResume) {
+                setExtractedResume({ ...extractedResume, contact_info: contactInfo });
+              }
             }}
             onProceed={() => setCurrentStep('job')}
           />

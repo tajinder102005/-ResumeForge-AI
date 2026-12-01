@@ -9,11 +9,13 @@ def clean_text(text: str) -> str:
         return ""
     # Normalize unicode
     text = unicodedata.normalize("NFKD", text)
-    # Replace non-standard bullets and dashes
-    bullet_chars = ["•", "●", "○", "■", "▪", "▫", "◆", "◇", "➢", "", "–", "—"]
-    for bc in bullet_chars[:10]:
+    # Normalize all Unicode hyphens/dashes to standard ASCII hyphen
+    for dash in ["\u2010", "\u2011", "\u2012", "\u2013", "\u2014", "\u2015", "\u2212", "\u00ad", "–", "—"]:
+        text = text.replace(dash, "-")
+    # Replace non-standard bullets
+    bullet_chars = ["•", "●", "○", "■", "▪", "▫", "◆", "◇", "➢", ""]
+    for bc in bullet_chars:
         text = text.replace(bc, "\n- ")
-    text = text.replace("–", "-").replace("—", "-")
     text = text.replace("\r\n", "\n").replace("\r", "\n")
     # Collapse multiple spaces but preserve single newlines
     lines = [re.sub(r"[ \t]+", " ", line).strip() for line in text.split("\n")]
@@ -30,7 +32,14 @@ def escape_latex(text: str) -> str:
     """
     if not text:
         return ""
-    
+
+    # Normalize Unicode hyphens/dashes/smart-quotes before escaping
+    for dash in ["\u2010", "\u2011", "\u2012", "\u2013", "\u2212", "\u00ad", "–"]:
+        text = text.replace(dash, "-")
+    text = text.replace("\u2014", "---").replace("—", "---")
+    text = text.replace("\u2018", "'").replace("\u2019", "'")
+    text = text.replace("\u201c", '"').replace("\u201d", '"')
+
     # Text replacements in safe order
     replacements = [
         ('\\', r'\textbackslash{}'),

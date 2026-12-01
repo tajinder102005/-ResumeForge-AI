@@ -1,23 +1,105 @@
-import React, { useState, useRef } from 'react';
-import { Upload, FileText, CheckCircle2, AlertCircle, ArrowRight, RefreshCw, User, Mail, Phone, Code, Briefcase } from 'lucide-react';
-import { ExtractedResume } from '../types';
-import { uploadResume } from '../services/api';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  Upload,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  RefreshCw,
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Linkedin,
+  Github,
+  Code2,
+  Globe,
+  X,
+} from 'lucide-react';
+import { ExtractedResume, ContactInfo } from '../types';
+import { uploadResume, updateExtractedContact } from '../services/api';
 
 interface ResumeUploadStepProps {
   resume: ExtractedResume | null;
   onUploadSuccess: (resume: ExtractedResume) => void;
+  onUpdateContact?: (contactInfo: ContactInfo) => void;
   onProceed: () => void;
 }
 
 export const ResumeUploadStep: React.FC<ResumeUploadStepProps> = ({
   resume,
   onUploadSuccess,
+  onUpdateContact,
   onProceed,
 }) => {
   const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [contactForm, setContactForm] = useState<ContactInfo>({
+    name: resume?.contact_info?.name || '',
+    email: resume?.contact_info?.email || '',
+    phone: resume?.contact_info?.phone || '',
+    location: resume?.contact_info?.location || '',
+    linkedin: resume?.contact_info?.linkedin || '',
+    github: resume?.contact_info?.github || '',
+    leetcode: resume?.contact_info?.leetcode || '',
+    portfolio: resume?.contact_info?.portfolio || resume?.contact_info?.website || '',
+    website: resume?.contact_info?.website || resume?.contact_info?.portfolio || '',
+  });
+
+  useEffect(() => {
+    if (resume?.contact_info) {
+      setContactForm({
+        name: resume.contact_info.name || '',
+        email: resume.contact_info.email || '',
+        phone: resume.contact_info.phone || '',
+        location: resume.contact_info.location || '',
+        linkedin: resume.contact_info.linkedin || '',
+        github: resume.contact_info.github || '',
+        leetcode: resume.contact_info.leetcode || '',
+        portfolio: resume.contact_info.portfolio || resume.contact_info.website || '',
+        website: resume.contact_info.website || resume.contact_info.portfolio || '',
+      });
+    }
+  }, [resume?.resume_id]);
+
+  const handleSaveAndProceed = async () => {
+    if (!resume) return;
+    if (!contactForm.name.trim()) {
+      setError('Please enter your Full Name before continuing.');
+      return;
+    }
+    setError(null);
+    setSaving(true);
+    try {
+      const cleaned: ContactInfo = {
+        name: contactForm.name.trim(),
+        email: (contactForm.email || '').trim(),
+        phone: (contactForm.phone || '').trim(),
+        location: (contactForm.location || '').trim(),
+        linkedin: (contactForm.linkedin || '').trim(),
+        github: (contactForm.github || '').trim(),
+        leetcode: (contactForm.leetcode || '').trim(),
+        portfolio: (contactForm.portfolio || '').trim(),
+        website: (contactForm.portfolio || '').trim(),
+      };
+      const res = await updateExtractedContact({
+        resume_id: resume.resume_id,
+        contact_info: cleaned,
+      });
+      if (res.success) {
+        onUpdateContact?.(res.contact_info);
+      }
+      onProceed();
+    } catch (err: any) {
+      setError(err.message || 'Failed to save your contact details.');
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleFile = async (file: File) => {
     setError(null);
@@ -150,30 +232,137 @@ export const ResumeUploadStep: React.FC<ResumeUploadStepProps> = ({
             />
           </div>
 
-          {/* Candidate Snapshot Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 my-6">
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <div className="flex items-center space-x-2 text-xs text-slate-400 mb-1">
-                <User className="w-3.5 h-3.5 text-brand-400" />
-                <span>Candidate Name</span>
+          {/* Editable Candidate Details & Profile Links */}
+          <div className="my-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h4 className="text-sm font-bold text-white">Your Details & Profile Links</h4>
+                <p className="text-xs text-slate-400">
+                  Extracted from your resume. Edit your Name, Email, Phone, Location, or add/remove any links below before continuing.
+                </p>
               </div>
-              <p className="font-semibold text-white truncate">{resume.contact_info.name || 'Not Detected'}</p>
             </div>
 
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <div className="flex items-center space-x-2 text-xs text-slate-400 mb-1">
-                <Mail className="w-3.5 h-3.5 text-brand-400" />
-                <span>Contact Email</span>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Full Name *</label>
+                <div className="relative">
+                  <User className="w-4 h-4 text-brand-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={contactForm.name}
+                    onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                    placeholder="Enter your full name"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                  />
+                </div>
               </div>
-              <p className="font-semibold text-white truncate">{resume.contact_info.email || 'Not Detected'}</p>
-            </div>
 
-            <div className="p-4 rounded-xl bg-slate-950/60 border border-slate-800/80">
-              <div className="flex items-center space-x-2 text-xs text-slate-400 mb-1">
-                <Phone className="w-3.5 h-3.5 text-brand-400" />
-                <span>Phone / Location</span>
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+                <div className="relative">
+                  <Mail className="w-4 h-4 text-brand-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="email"
+                    value={contactForm.email || ''}
+                    onChange={(e) => setContactForm({ ...contactForm, email: e.target.value })}
+                    placeholder="you@example.com"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                  />
+                </div>
               </div>
-              <p className="font-semibold text-white truncate">{resume.contact_info.phone || 'Location in Document'}</p>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Phone Number</label>
+                <div className="relative">
+                  <Phone className="w-4 h-4 text-brand-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={contactForm.phone || ''}
+                    onChange={(e) => setContactForm({ ...contactForm, phone: e.target.value })}
+                    placeholder="+1 (555) 000-0000"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-slate-300 font-semibold mb-1">Location</label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-brand-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={contactForm.location || ''}
+                    onChange={(e) => setContactForm({ ...contactForm, location: e.target.value })}
+                    placeholder="City, State, Country"
+                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                  />
+                </div>
+              </div>
+
+              {(
+                [
+                  {
+                    key: 'linkedin' as const,
+                    label: 'LinkedIn URL (Optional)',
+                    placeholder: 'https://linkedin.com/in/your-username',
+                    icon: <Linkedin className="w-4 h-4 text-blue-400 absolute left-3 top-2.5 pointer-events-none" />,
+                  },
+                  {
+                    key: 'github' as const,
+                    label: 'GitHub URL (Optional)',
+                    placeholder: 'https://github.com/your-username',
+                    icon: <Github className="w-4 h-4 text-purple-400 absolute left-3 top-2.5 pointer-events-none" />,
+                  },
+                  {
+                    key: 'leetcode' as const,
+                    label: 'Coding Profile URL (Optional)',
+                    placeholder: 'https://leetcode.com/u/your-username',
+                    icon: <Code2 className="w-4 h-4 text-amber-400 absolute left-3 top-2.5 pointer-events-none" />,
+                  },
+                  {
+                    key: 'portfolio' as const,
+                    label: 'Portfolio Website URL (Optional)',
+                    placeholder: 'https://yourportfolio.com',
+                    icon: <Globe className="w-4 h-4 text-teal-400 absolute left-3 top-2.5 pointer-events-none" />,
+                  },
+                ]
+              ).map((field) => (
+                <div key={field.key}>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-300 font-semibold">{field.label}</label>
+                    {contactForm[field.key] && (
+                      <button
+                        type="button"
+                        onClick={() => setContactForm({ ...contactForm, [field.key]: '' })}
+                        className="text-[11px] text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    {field.icon}
+                    <input
+                      type="text"
+                      value={contactForm[field.key] || ''}
+                      onChange={(e) => setContactForm({ ...contactForm, [field.key]: e.target.value })}
+                      placeholder={field.placeholder}
+                      className="w-full pl-9 pr-8 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500"
+                    />
+                    {contactForm[field.key] && (
+                      <button
+                        type="button"
+                        onClick={() => setContactForm({ ...contactForm, [field.key]: '' })}
+                        title={`Clear ${field.label}`}
+                        className="absolute right-2.5 top-2 text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -196,11 +385,21 @@ export const ResumeUploadStep: React.FC<ResumeUploadStepProps> = ({
           {/* Action button */}
           <div className="flex justify-end">
             <button
-              onClick={onProceed}
-              className="px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center space-x-2"
+              onClick={handleSaveAndProceed}
+              disabled={saving}
+              className="cursor-pointer px-6 py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-semibold shadow-lg shadow-brand-500/20 transition-all flex items-center space-x-2 disabled:opacity-50"
             >
-              <span>Target Job Description</span>
-              <ArrowRight className="w-4 h-4" />
+              {saving ? (
+                <>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  <span>Saving Details...</span>
+                </>
+              ) : (
+                <>
+                  <span>Confirm Details & Target Job</span>
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
             </button>
           </div>
         </div>

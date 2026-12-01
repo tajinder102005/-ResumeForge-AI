@@ -291,16 +291,77 @@ class ResumeExtractor:
     def _parse_education(cls, text: str) -> List[EducationItem]:
         if not text:
             return []
-        items: List[EducationItem] = []
         lines = [l.strip() for l in text.split("\n") if l.strip()]
+        if not lines:
+            return []
+
+        items: List[EducationItem] = []
+        current: Optional[EducationItem] = None
+
+        inst_keywords = ["university", "college", "institute", "school", "academy", "polytechnic", "iit", "nit"]
+        deg_keywords = ["bachelor", "master", "phd", "b.s", "b.e", "b.tech", "m.s", "m.tech", "mba", "b.sc", "m.sc", "computer science", "engineering"]
+        date_range_re = re.compile(r"((?:19|20)\d{2})\s*[-–—to]+\s*((?:19|20)\d{2}|present|expected)", re.IGNORECASE)
+        gpa_re = re.compile(r"(?:cgpa|gpa)\s*[:\-]?\s*([0-9]+(?:\.[0-9]+)?(?:\s*/\s*[0-9]+(?:\.[0-9]+)?)?)", re.IGNORECASE)
+
         for line in lines:
-            if any(deg in line.lower() for deg in ["bachelor", "master", "phd", "b.s", "b.tech", "m.s", "degree", "university", "college", "institute"]):
-                items.append(EducationItem(
-                    institution=line,
-                    degree="Degree / Studies"
-                ))
-        if not items and lines:
-            items.append(EducationItem(institution=lines[0], degree="Bachelor of Science"))
+            # Extract dates & GPA if present on this line
+            dm = date_range_re.search(line)
+            gm = gpa_re.search(line)
+            clean_line = date_range_re.sub("", line)
+            clean_line = gpa_re.sub("", clean_line).strip(" |-–—,:")
+
+            is_coursework = "coursework" in line.lower() or "relevant courses" in line.lower()
+            is_inst = any(k in line.lower() for k in inst_keywords)
+            is_deg = any(k in line.lower() for k in deg_keywords)
+
+            if is_coursework and current is not None:
+                cw_part = line.split(":", 1)[1] if ":" in line else line
+                current.highlights = [c.strip() for c in re.split(r"[,|;]", cw_part) if c.strip()]
+                continue
+
+            if is_inst:
+                # Could be "Degree - University" on one line or just "University ... 2023 - 2027"
+                if current is not None and not current.institution:
+                    current.institution = clean_line or line
+                elif current is not None and not current.degree and not is_deg:
+                    # Previous was maybe standalone, start new
+                    items.append(current)
+                    current = EducationItem(institution=clean_line or line, degree="")
+                else:
+                    if current is not None:
+                        items.append(current)
+                    if is_deg and (" - " in clean_line or " | " in clean_line):
+                        sep = " - " if " - " in clean_line else " | "
+                        p1, p2 = [x.strip() for x in clean_line.split(sep, 1)]
+                        if any(k in p2.lower() for k in inst_keywords):
+                            current = EducationItem(institution=p2, degree=p1)
+                        else:
+                            current = EducationItem(institution=p1, degree=p2)
+                    else:
+                        current = EducationItem(institution=clean_line or line, degree="")
+            else:
+                if current is None:
+                    current = EducationItem(institution=clean_line or line, degree="")
+                elif is_deg or (not current.degree and clean_line and not dm and not gm):
+                    current.degree = (current.degree + " " + clean_line).strip() if current.degree else clean_line
+                elif clean_line and not current.degree:
+                    current.degree = clean_line
+
+            if current is not None:
+                if dm:
+                    current.start_date = dm.group(1)
+                    current.end_date = dm.group(2).title() if dm.group(2).lower() in ["present", "expected"] else dm.group(2)
+                if gm:
+                    current.gpa = gm.group(1).strip()
+
+        if current is not None:
+            items.append(current)
+
+        # Fallback clean defaults only if degree ended up empty
+        for it in items:
+            if not it.degree:
+                it.degree = ""
+
         return items
 
     @classmethod
@@ -318,4 +379,20 @@ class ResumeExtractor:
     def _parse_simple_list(cls, text: str) -> List[str]:
         if not text:
             return []
-        return [l.strip().lstrip("-*• ") for l in text.split("\n") if l.strip()]
+        items: List[str] = []
+        for raw_line in text.split("\n"):
+            stripped = raw_line.strip()
+            if not stripped:
+                continue
+            starts_with_bullet = stripped.startswith(("-", "*", "•"))
+            clean_part = stripped.lstrip("-*• ").strip()
+            if not clean_part:
+                continue
+            if items and not starts_with_bullet:
+                if items[-1].endswith("-"):
+                    items[-1] = items[-1] + clean_part
+                else:
+                    items[-1] = items[-1] + " " + clean_part
+            else:
+                items.append(clean_part)
+        return items

@@ -129,6 +129,25 @@ export async function switchTemplate(params: {
   return res.json();
 }
 
+export async function updateExtractedContact(params: {
+  resume_id: string;
+  contact_info: any;
+}): Promise<{
+  success: boolean;
+  contact_info: any;
+}> {
+  const res = await fetch(`${API_BASE}/api/resume/contact/update`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.detail || 'Failed to save contact information.');
+  }
+  return res.json();
+}
+
 export async function updateContactInfo(params: {
   resume_id: string;
   contact_info: any;
