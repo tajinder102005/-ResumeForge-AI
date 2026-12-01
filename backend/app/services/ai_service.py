@@ -301,9 +301,11 @@ class AIService:
                 "portfolio": resume.contact_info.portfolio or resume.contact_info.website or "",
                 "summary": resume.summary,
                 "skills": resume.skills,
+                "experience": [exp.model_dump() for exp in resume.experience],
                 "projects": [p.model_dump() for p in resume.projects],
                 "education": [edu.model_dump() for edu in resume.education],
                 "achievements": resume.achievements,
+                "raw_resume_text": (resume.raw_text or "")[:4000],
             },
             "candidate_confirmed_skills": [
                 s.model_dump() for s in payload.verified_skills
@@ -317,16 +319,16 @@ class AIService:
         contact_summary = f"Name: {ci.name or 'Candidate'}, Email: {ci.email or ''}, Phone: {ci.phone or ''}, Location: {ci.location or ''}, LinkedIn: {ci.linkedin or ''}, GitHub: {ci.github or ''}, LeetCode: {ci.leetcode or ''}, Portfolio: {ci.portfolio or ci.website or ''}"
 
         prompt_message = (
-            "You are an executive resume architect. Generate an aggressively optimized 1-page ATS resume strictly adhering to:\n"
+            "You are an executive resume architect. Generate an aggressively optimized 1-page ATS resume strictly using ONLY the facts from candidate_original_resume and candidate_confirmed_skills:\n"
             "1. LENGTH: Exactly ONE page. Zero overflow.\n"
             "2. SECTION ORDER: Header -> Professional Summary -> Education -> Technical Skills -> Technical Projects -> Achievements.\n"
-            "3. ZERO FABRICATION: Do NOT invent metrics, percentages (like 30% or 40%), fake user counts (like 5k+ concurrent users), or transaction numbers (like 10k+ daily transactions). Only use verifiable, truthful achievements from the candidate's actual resume.\n"
-            f"4. CONTACT INFO: STRICTLY PRESERVE candidate's exact contact info: {contact_summary}. If a link was empty in the candidate resume, keep it empty. NEVER replace the portfolio link with programming libraries like Socket.IO or Express.\n"
-            "5. SUMMARY: Exactly 2 technical sentences targeted at the role and company, emphasizing the candidate's actual primary strengths and technologies.\n"
-            "6. EDUCATION: Strictly preserve the candidate's actual education (institution, degree, graduation year, CGPA/GPA, and relevant coursework) as provided in candidate_background.\n"
-            "7. TECHNICAL SKILLS: Categorize into relevant categories (e.g. Programming Languages, Frameworks & Libraries, Databases & Storage, Cloud & DevOps, Backend & Distributed Systems). CRITICAL: Each category must be a JSON array of strings (e.g. [\"Python\", \"PostgreSQL\"]), NEVER a single comma-separated string. Prioritize skills matching the target role.\n"
-            "8. PROJECTS: Optimize the candidate's actual projects from candidate_background. Provide 2-4 impactful bullet points per project inside 'bullet_points' array. Format: Strong action verb + what was built + tech + truthful outcome. Never return empty bullet_points.\n"
-            "9. ACHIEVEMENTS: Include an array of verifiable achievements from candidate_background (or an empty list if none were provided). Do NOT fabricate certifications.\n"
+            "3. ZERO FABRICATION: NEVER invent metrics, percentages (like 30% or 40%), fake user counts, projects, degrees, or achievements not present in candidate_original_resume.\n"
+            f"4. CONTACT INFO: STRICTLY PRESERVE candidate's exact contact info: {contact_summary}. If a field was empty in the candidate resume, keep it empty. NEVER replace the portfolio link with programming libraries like Socket.IO or Express.\n"
+            "5. SUMMARY: Exactly 2 technical sentences targeted at the role and company, emphasizing the candidate's actual primary strengths and technologies from candidate_original_resume.\n"
+            "6. EDUCATION: Extract and preserve the candidate's actual education (institution, degree, start_date, end_date, gpa, highlights) directly from candidate_original_resume / raw_resume_text.\n"
+            "7. TECHNICAL SKILLS: Categorize the candidate's verified and extracted skills into relevant categories (e.g. Programming Languages, Frameworks & Libraries, Databases & Storage, Cloud & DevOps, Backend & Distributed Systems). CRITICAL: Each category must be a JSON array of strings (e.g. [\"Python\", \"PostgreSQL\"]), NEVER a single comma-separated string. Prioritize skills matching the target role.\n"
+            "8. PROJECTS: Optimize ONLY the candidate's actual projects (and work experience if no separate projects exist) from candidate_original_resume / raw_resume_text. Provide 2-4 impactful bullet points per project inside 'bullet_points' array. Never return empty bullet_points.\n"
+            "9. ACHIEVEMENTS: Include an array of verifiable achievements from candidate_original_resume / raw_resume_text (or an empty list if none were provided). Do NOT fabricate awards or certifications.\n"
             "Output strictly valid JSON with keys: contact_info, summary, rebuilt_skills, projects, education, achievements, recommended_project_enhancements, ats_report.\n\n"
             f"{json.dumps(user_content)}"
         )
@@ -410,36 +412,12 @@ class AIService:
                         orig_p = orig_proj_map.get(first_word)
                         if not bullets and orig_p and orig_p.bullet_points:
                             bullets = list(orig_p.bullet_points)
+                        if not bullets and desc:
+                            bullets = [desc]
                         if not techs and orig_p and orig_p.technologies:
                             techs = list(orig_p.technologies)
 
-                        # Guaranteed fallback bullets for core projects if still empty
-                        if not bullets:
-                            if "jobflow" in name.lower():
-                                bullets = [
-                                    "Architected a microservices platform for candidates, recruiters, and admins with auth, job, and application services.",
-                                    "Built secured REST APIs with Spring Boot, API Gateway, Eureka, OpenFeign, JWT, RBAC, and Resilience4j.",
-                                    "Implemented Kafka and RabbitMQ event-driven workflows for async notifications, with Zipkin distributed tracing."
-                                ]
-                                if not techs:
-                                    techs = ["Java", "Spring Boot", "PostgreSQL", "RabbitMQ"]
-                            elif "fintrack" in name.lower():
-                                bullets = [
-                                    "Built a full-stack MERN finance app for transaction tracking, budgeting, expense analytics, and reporting.",
-                                    "Implemented JWT auth, bcrypt hashing, and Google/GitHub OAuth 2.0 with protected Express.js routes.",
-                                    "Developed a RAG pipeline with embeddings and Pinecone vector search to give Gemini relevant financial context."
-                                ]
-                                if not techs:
-                                    techs = ["React", "Node.js", "MongoDB", "Redis", "Pinecone"]
-                            elif "chat" in name.lower():
-                                bullets = [
-                                    "Built a real-time messaging app with one-to-one and group chats using React, Node.js, and Socket.IO.",
-                                    "Implemented user discovery via email, phone, and QR code, with typing indicators and online/offline presence."
-                                ]
-                                if not techs:
-                                    techs = ["React", "Node.js", "Socket.IO", "Supabase"]
-
-                        cap = 2 if "chat" in name.lower() else 3
+                        cap = 3
                         optimized_projects.append(ProjectItem(
                             name=name,
                             description=desc,
@@ -522,7 +500,9 @@ class AIService:
                     if isinstance(raw_edu, list) and raw_edu:
                         for ed in raw_edu:
                             if isinstance(ed, dict):
-                                edu_list.append(EducationItem(**ed))
+                                clean_ed = {k: v for k, v in ed.items() if v is not None}
+                                if clean_ed.get("institution"):
+                                    edu_list.append(EducationItem(**clean_ed))
                     if not edu_list and resume.education:
                         edu_list = resume.education
 

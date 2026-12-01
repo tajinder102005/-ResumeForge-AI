@@ -54,6 +54,7 @@ interface ResumePreviewStepProps {
   onFullReset?: () => void;
   onRegenerateWithInstructions: (instructions: string) => Promise<void>;
   onNavigateToStep: (step: 'job' | 'verification' | 'projects') => void;
+  onUpdateOptimized?: (updated: OptimizedResume) => void;
   isRegenerating: boolean;
 }
 
@@ -72,6 +73,7 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
   onFullReset,
   onRegenerateWithInstructions,
   onNavigateToStep,
+  onUpdateOptimized,
   isRegenerating,
 }) => {
   const [activeTab, setActiveTab] = useState<'preview' | 'latex' | 'overview' | 'enhancements'>('preview');
@@ -111,7 +113,7 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const [selectedTemplate, setSelectedTemplate] = useState<string>('sidebar_photo');
+  const [selectedTemplate, setSelectedTemplate] = useState<string>('modern');
   const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -136,15 +138,15 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
     setCompileSuccess(null);
     try {
       const updatedContact = {
-        name: contactForm.name,
-        email: contactForm.email,
-        phone: contactForm.phone,
-        location: contactForm.location,
-        linkedin: contactForm.linkedin,
-        github: contactForm.github,
-        leetcode: contactForm.leetcode,
-        portfolio: contactForm.portfolio,
-        website: contactForm.portfolio,
+        name: contactForm.name.trim(),
+        email: contactForm.email.trim(),
+        phone: contactForm.phone.trim(),
+        location: contactForm.location.trim(),
+        linkedin: contactForm.linkedin.trim(),
+        github: contactForm.github.trim(),
+        leetcode: contactForm.leetcode.trim(),
+        portfolio: contactForm.portfolio.trim(),
+        website: contactForm.portfolio.trim(),
       };
 
       const res = await updateContactInfo({
@@ -154,11 +156,15 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
       });
 
       if (res.success) {
-        optimized.contact_info = res.contact_info;
-        optimized.latex_code = res.latex_code;
+        const nextOptimized = {
+          ...optimized,
+          contact_info: res.contact_info,
+          latex_code: res.latex_code,
+        };
+        onUpdateOptimized?.(nextOptimized);
         setEditableLatex(res.latex_code);
         setPdfTimestamp(Date.now());
-        setCompileSuccess('Contact & profile URLs updated and recompiled successfully!');
+        setCompileSuccess('Contact & profile links updated and recompiled successfully!');
         setIsEditingContact(false);
       } else {
         setCompileError(res.error || 'Failed to update contact links.');
@@ -185,7 +191,7 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
       });
       if (res.success) {
         setEditableLatex(res.latex_code);
-        optimized.latex_code = res.latex_code;
+        onUpdateOptimized?.({ ...optimized, latex_code: res.latex_code });
         setPdfTimestamp(Date.now());
         setCompileSuccess(`Switched to ${tpl.toUpperCase().replace('_', ' ')} layout!`);
         setActiveTab('preview');
@@ -787,42 +793,50 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
               </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <a
-                href={portfolioUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
-              >
-                <Globe className="w-3.5 h-3.5 text-teal-300" />
-                <span>Portfolio Website ↗</span>
-              </a>
-              <a
-                href={linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
-              >
-                <Linkedin className="w-3.5 h-3.5 text-blue-300" />
-                <span>LinkedIn ↗</span>
-              </a>
-              <a
-                href={githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
-              >
-                <Github className="w-3.5 h-3.5 text-purple-300" />
-                <span>GitHub ↗</span>
-              </a>
-              <a
-                href={leetcodeUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
-              >
-                <Code2 className="w-3.5 h-3.5 text-amber-300" />
-                <span>LeetCode ↗</span>
-              </a>
+              {portfolioUrl && (
+                <a
+                  href={portfolioUrl.startsWith('http') ? portfolioUrl : `https://${portfolioUrl}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-teal-500/20 hover:bg-teal-500/30 text-teal-300 border border-teal-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
+                >
+                  <Globe className="w-3.5 h-3.5 text-teal-300" />
+                  <span>Portfolio ↗</span>
+                </a>
+              )}
+              {linkedinUrl && (
+                <a
+                  href={linkedinUrl.startsWith('http') ? linkedinUrl : `https://${linkedinUrl}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
+                >
+                  <Linkedin className="w-3.5 h-3.5 text-blue-300" />
+                  <span>LinkedIn ↗</span>
+                </a>
+              )}
+              {githubUrl && (
+                <a
+                  href={githubUrl.startsWith('http') ? githubUrl : `https://${githubUrl}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
+                >
+                  <Github className="w-3.5 h-3.5 text-purple-300" />
+                  <span>GitHub ↗</span>
+                </a>
+              )}
+              {leetcodeUrl && (
+                <a
+                  href={leetcodeUrl.startsWith('http') ? leetcodeUrl : `https://${leetcodeUrl}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 text-xs font-bold transition-all shadow-sm hover:scale-[1.02]"
+                >
+                  <Code2 className="w-3.5 h-3.5 text-amber-300" />
+                  <span>LeetCode ↗</span>
+                </a>
+              )}
               <a
                 href={getPdfViewUrl(optimized.resume_id) + `?t=${pdfTimestamp}`}
                 target="_blank"
@@ -848,10 +862,10 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                   setIsEditingContact(true);
                 }}
                 className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition-all shadow-md shadow-indigo-500/20 hover:scale-[1.03] active:scale-[0.97]"
-                title="Change or update LinkedIn, Portfolio, GitHub, or LeetCode URLs"
+                title="Add, update, or remove LinkedIn, Portfolio, GitHub, or LeetCode URLs"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                <span>Update Profile URLs</span>
+                <span>Add / Edit / Remove Links</span>
               </button>
             </div>
           </div>
@@ -1149,8 +1163,8 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                   <Edit3 className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-bold text-white">Update Contact & Profile Links</h3>
-                  <p className="text-xs text-slate-400">Update LinkedIn, Portfolio, GitHub, or details directly</p>
+                  <h3 className="text-sm font-bold text-white">Add, Edit, or Remove Links & Info</h3>
+                  <p className="text-xs text-slate-400">Clear any field or click Remove to hide it from your resume</p>
                 </div>
               </div>
               <button
@@ -1164,63 +1178,100 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
               <div className="sm:col-span-2">
-                <label className="block text-slate-300 font-semibold mb-1">LinkedIn Profile URL</label>
+                <label className="block text-slate-300 font-semibold mb-1">Full Name</label>
                 <div className="relative">
-                  <Linkedin className="w-4 h-4 text-blue-400 absolute left-3 top-2.5 pointer-events-none" />
+                  <User className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                   <input
                     type="text"
-                    value={contactForm.linkedin}
-                    onChange={(e) => setContactForm({ ...contactForm, linkedin: e.target.value })}
-                    placeholder="https://linkedin.com/in/username"
+                    value={contactForm.name}
+                    onChange={(e) => setContactForm({ ...contactForm, name: e.target.value })}
+                    placeholder="Your Full Name"
                     className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-xs"
                   />
                 </div>
               </div>
 
-              <div className="sm:col-span-2">
-                <label className="block text-slate-300 font-semibold mb-1">Portfolio Website URL</label>
-                <div className="relative">
-                  <Globe className="w-4 h-4 text-teal-400 absolute left-3 top-2.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={contactForm.portfolio}
-                    onChange={(e) => setContactForm({ ...contactForm, portfolio: e.target.value })}
-                    placeholder="https://yourportfolio.com"
-                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-xs"
-                  />
+              {(
+                [
+                  {
+                    key: 'linkedin' as const,
+                    label: 'LinkedIn Profile URL',
+                    placeholder: 'https://linkedin.com/in/your-username',
+                    icon: <Linkedin className="w-4 h-4 text-blue-400 absolute left-3 top-2.5 pointer-events-none" />,
+                    fullWidth: true,
+                  },
+                  {
+                    key: 'portfolio' as const,
+                    label: 'Portfolio Website URL',
+                    placeholder: 'https://yourportfolio.com',
+                    icon: <Globe className="w-4 h-4 text-teal-400 absolute left-3 top-2.5 pointer-events-none" />,
+                    fullWidth: true,
+                  },
+                  {
+                    key: 'github' as const,
+                    label: 'GitHub URL',
+                    placeholder: 'https://github.com/your-username',
+                    icon: <Github className="w-4 h-4 text-purple-400 absolute left-3 top-2.5 pointer-events-none" />,
+                    fullWidth: false,
+                  },
+                  {
+                    key: 'leetcode' as const,
+                    label: 'LeetCode URL',
+                    placeholder: 'https://leetcode.com/u/your-username',
+                    icon: <Code2 className="w-4 h-4 text-amber-400 absolute left-3 top-2.5 pointer-events-none" />,
+                    fullWidth: false,
+                  },
+                ]
+              ).map((field) => (
+                <div key={field.key} className={field.fullWidth ? 'sm:col-span-2' : ''}>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-300 font-semibold">{field.label}</label>
+                    {contactForm[field.key] && (
+                      <button
+                        type="button"
+                        onClick={() => setContactForm({ ...contactForm, [field.key]: '' })}
+                        className="text-[11px] text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  <div className="relative">
+                    {field.icon}
+                    <input
+                      type="text"
+                      value={contactForm[field.key]}
+                      onChange={(e) => setContactForm({ ...contactForm, [field.key]: e.target.value })}
+                      placeholder={field.placeholder}
+                      className="w-full pl-9 pr-8 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-xs"
+                    />
+                    {contactForm[field.key] && (
+                      <button
+                        type="button"
+                        onClick={() => setContactForm({ ...contactForm, [field.key]: '' })}
+                        title={`Remove ${field.label}`}
+                        className="absolute right-2.5 top-2 text-slate-500 hover:text-rose-400 cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                 </div>
-              </div>
+              ))}
 
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">GitHub URL</label>
-                <div className="relative">
-                  <Github className="w-4 h-4 text-purple-400 absolute left-3 top-2.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={contactForm.github}
-                    onChange={(e) => setContactForm({ ...contactForm, github: e.target.value })}
-                    placeholder="https://github.com/username"
-                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-xs"
-                  />
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-300 font-semibold">Email</label>
+                  {contactForm.email && (
+                    <button
+                      type="button"
+                      onClick={() => setContactForm({ ...contactForm, email: '' })}
+                      className="text-[11px] text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">LeetCode URL</label>
-                <div className="relative">
-                  <Code2 className="w-4 h-4 text-amber-400 absolute left-3 top-2.5 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={contactForm.leetcode}
-                    onChange={(e) => setContactForm({ ...contactForm, leetcode: e.target.value })}
-                    placeholder="https://leetcode.com/u/username"
-                    className="w-full pl-9 pr-3 py-2 bg-slate-950 border border-slate-800 rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-brand-500 focus:ring-1 focus:ring-brand-500 text-xs"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-semibold mb-1">Email</label>
                 <div className="relative">
                   <Mail className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                   <input
@@ -1234,7 +1285,18 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
               </div>
 
               <div>
-                <label className="block text-slate-300 font-semibold mb-1">Phone</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-300 font-semibold">Phone</label>
+                  {contactForm.phone && (
+                    <button
+                      type="button"
+                      onClick={() => setContactForm({ ...contactForm, phone: '' })}
+                      className="text-[11px] text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3 top-2.5 pointer-events-none" />
                   <input
@@ -1248,7 +1310,18 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
               </div>
 
               <div className="sm:col-span-2">
-                <label className="block text-slate-300 font-semibold mb-1">Location</label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-slate-300 font-semibold">Location</label>
+                  {contactForm.location && (
+                    <button
+                      type="button"
+                      onClick={() => setContactForm({ ...contactForm, location: '' })}
+                      className="text-[11px] text-rose-400 hover:text-rose-300 font-medium cursor-pointer"
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
                 <input
                   type="text"
                   value={contactForm.location}

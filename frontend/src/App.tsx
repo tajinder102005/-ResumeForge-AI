@@ -305,6 +305,7 @@ export const App: React.FC = () => {
             onFullReset={handleFullReset}
             onRegenerateWithInstructions={handleRegenerateWithInstructions}
             onNavigateToStep={setCurrentStep}
+            onUpdateOptimized={(updated) => setOptimizedResume(updated)}
             isRegenerating={isGenerating}
           />
         )}

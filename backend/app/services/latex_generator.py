@@ -475,40 +475,40 @@ class LatexGenerator:
         base_template = cls.TEMPLATES.get(tpl_key, TEMPLATE_MODERN)
 
         contact = resume.contact_info
-        raw_name = contact.name or "Candidate Name"
+        raw_name = (contact.name or "Candidate Name").strip()
         if raw_name.isupper() and len(raw_name) > 3:
             raw_name = raw_name.title()
         candidate_name_esc = escape_latex(raw_name)
-        email_esc = escape_latex(contact.email or "")
-        phone_esc = escape_latex(contact.phone or "")
-        loc_esc = escape_latex(contact.location or "")
+        email_esc = escape_latex((contact.email or "").strip())
+        phone_esc = escape_latex((contact.phone or "").strip())
+        loc_esc = escape_latex((contact.location or "").strip())
 
-        linkedin_url = contact.linkedin if (contact.linkedin and "linkedin.com" in contact.linkedin.lower()) else ""
-        github_url = contact.github if (contact.github and "github.com" in contact.github.lower()) else ""
-        leetcode_url = contact.leetcode if (contact.leetcode and "leetcode.com" in contact.leetcode.lower()) else ""
+        def normalize_url(u: Optional[str]) -> str:
+            if not u:
+                return ""
+            val = u.strip()
+            if not val:
+                return ""
+            if not val.lower().startswith(("http://", "https://", "mailto:")):
+                val = f"https://{val}"
+            return val
+
+        linkedin_url = normalize_url(contact.linkedin)
+        github_url = normalize_url(contact.github)
+        leetcode_url = normalize_url(contact.leetcode)
         
-        raw_portfolio = contact.portfolio or contact.website or ""
+        raw_portfolio = (contact.portfolio or contact.website or "").strip()
         # Guard against LLM hallucinating tech library names (e.g. Socket.IO) as portfolio
         if raw_portfolio and any(junk in raw_portfolio.lower() for junk in ["socket.io", "express", "react", "spring", "kafka", "mongodb", "node", "supabase"]):
             portfolio_url = ""
         else:
-            portfolio_url = raw_portfolio
+            portfolio_url = normalize_url(raw_portfolio)
 
         target_role_esc = escape_latex(resume.job_title or "Software Engineer")
 
-        def get_clean_label(url: str, default: str) -> str:
-            if not url:
-                return default
-            parts = [p for p in url.rstrip("/").split("/") if p]
-            if parts:
-                cand = parts[-1].split("?")[0].strip()
-                if cand and 2 < len(cand) < 25 and not cand.startswith("http"):
-                    return cand
-            return default
-
         # -----------------------------------------------------------------
-        # Dynamic 2-Line Header Block with FontAwesome 5 Icons & Links
-        # Only renders items the user actually has
+        # Dynamic 2-Line Header Block with FontAwesome 5 Icons & Generic Labels
+        # Only renders items the user actually has (LinkedIn, GitHub, LeetCode, Portfolio)
         # -----------------------------------------------------------------
         line1_items = []
         if loc_esc:
@@ -520,14 +520,11 @@ class LatexGenerator:
 
         line2_items = []
         if linkedin_url:
-            li_label = escape_latex(get_clean_label(linkedin_url, "LinkedIn"))
-            line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{{li_label}}}")
+            line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{LinkedIn}}")
         if github_url:
-            gh_label = escape_latex(get_clean_label(github_url, "GitHub"))
-            line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{{gh_label}}}")
+            line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            lc_label = escape_latex(get_clean_label(leetcode_url, "LeetCode"))
-            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{{lc_label}}}")
+            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{LeetCode}}")
         if portfolio_url:
             line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
 
@@ -549,7 +546,7 @@ class LatexGenerator:
             "\\vspace{-6pt}"
         )
 
-        # Build photo header contact lines
+        # Build photo header contact lines with generic labels
         photo_line1_items = []
         if loc_esc:
             photo_line1_items.append(f"{{\\color{{iconblue}}\\faMapMarker*}}\\, {loc_esc}")
@@ -560,14 +557,11 @@ class LatexGenerator:
 
         photo_line2_items = []
         if linkedin_url:
-            li_label = escape_latex(get_clean_label(linkedin_url, "LinkedIn"))
-            photo_line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{{li_label}}}")
+            photo_line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{LinkedIn}}")
         if github_url:
-            gh_label = escape_latex(get_clean_label(github_url, "GitHub"))
-            photo_line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{{gh_label}}}")
+            photo_line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            lc_label = escape_latex(get_clean_label(leetcode_url, "LeetCode"))
-            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{{lc_label}}}")
+            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{LeetCode}}")
         if portfolio_url:
             photo_line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
 
@@ -643,16 +637,22 @@ class LatexGenerator:
         skills_block = "\n".join(skills_lines)
         sidebar_skills = "\n".join(sidebar_skills_lines)
 
-        # Sidebar Contact Block with FontAwesome Icons
-        sb_contacts = [
-            f"{{\\color{{accentgold}}\\faMapMarker*}}\\, {loc_esc}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faPhone*}}\\, {phone_esc}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faEnvelope}}\\, \\href{{mailto:{email_esc}}}{{{email_esc}}}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faLinkedin}}\\, \\href{{{escape_latex(linkedin_url)}}}{{LinkedIn Profile}}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faGithub}}\\, \\href{{{escape_latex(github_url)}}}{{GitHub Profile}}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex(leetcode_url)}}}{{LeetCode Profile}}\\\\[4pt]",
-            f"{{\\color{{accentgold}}\\faGlobe}}\\, \\href{{{escape_latex(portfolio_url)}}}{{Portfolio Website}}\\\\[4pt]",
-        ]
+        # Sidebar Contact Block with FontAwesome Icons (conditional)
+        sb_contacts = []
+        if loc_esc:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faMapMarker*}}\\, {loc_esc}\\\\[4pt]")
+        if phone_esc:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faPhone*}}\\, {phone_esc}\\\\[4pt]")
+        if email_esc:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faEnvelope}}\\, \\href{{mailto:{email_esc}}}{{{email_esc}}}\\\\[4pt]")
+        if linkedin_url:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faLinkedin}}\\, \\href{{{escape_latex(linkedin_url)}}}{{LinkedIn}}\\\\[4pt]")
+        if github_url:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faGithub}}\\, \\href{{{escape_latex(github_url)}}}{{GitHub}}\\\\[4pt]")
+        if leetcode_url:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex(leetcode_url)}}}{{LeetCode}}\\\\[4pt]")
+        if portfolio_url:
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faGlobe}}\\, \\href{{{escape_latex(portfolio_url)}}}{{Portfolio}}\\\\[4pt]")
         sidebar_contact = "\n".join(sb_contacts)
 
         # Avatar Block (for sidebar_photo)
