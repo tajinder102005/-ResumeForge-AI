@@ -46,6 +46,8 @@ import {
   switchTemplate,
   uploadPhoto,
   updateContactInfo,
+  fetchPdfPreviewPages,
+  PdfPreviewPage,
 } from '../services/api';
 
 interface ResumePreviewStepProps {
@@ -86,11 +88,36 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
   const [compileError, setCompileError] = useState<string | null>(null);
   const [compileSuccess, setCompileSuccess] = useState<string | null>(null);
   const [pdfTimestamp, setPdfTimestamp] = useState<number>(Date.now());
+  const [previewMode, setPreviewMode] = useState<'interactive' | 'native'>('interactive');
+  const [previewPages, setPreviewPages] = useState<PdfPreviewPage[]>([]);
+  const [loadingPreview, setLoadingPreview] = useState<boolean>(true);
 
   useEffect(() => {
     setEditableLatex(optimized.latex_code);
     setPdfTimestamp(Date.now());
   }, [optimized.latex_code, optimized.resume_id]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoadingPreview(true);
+    fetchPdfPreviewPages(optimized.resume_id, pdfTimestamp)
+      .then((pages) => {
+        if (!cancelled) {
+          setPreviewPages(pages);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setPreviewPages([]);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingPreview(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [optimized.resume_id, pdfTimestamp]);
 
   const ats = optimized.ats_report;
   const contact = optimized.contact_info;
@@ -867,10 +894,20 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                 <Edit3 className="w-3.5 h-3.5" />
                 <span>Add / Edit / Remove Links</span>
               </button>
+
+              <button
+                type="button"
+                onClick={() => setPreviewMode(previewMode === 'interactive' ? 'native' : 'interactive')}
+                className="cursor-pointer inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium transition-all"
+                title="Toggle between clickable link preview and browser PDF viewer"
+              >
+                <Eye className="w-3.5 h-3.5 text-emerald-400" />
+                <span>{previewMode === 'interactive' ? 'Native PDF Viewer' : 'Clickable Preview'}</span>
+              </button>
             </div>
           </div>
 
-          <div className="relative w-full bg-slate-950 p-2 sm:p-4 rounded-2xl border border-slate-800 shadow-2xl flex justify-center">
+          <div className="relative w-full bg-slate-950 p-3 sm:p-6 rounded-2xl border border-slate-800 shadow-2xl flex flex-col items-center">
             {isSwitchingTemplate && (
               <div className="absolute inset-0 bg-slate-950/75 backdrop-blur-sm rounded-2xl flex flex-col items-center justify-center space-y-3 z-20">
                 <RefreshCw className="w-8 h-8 text-emerald-400 animate-spin" />
@@ -878,12 +915,50 @@ export const ResumePreviewStep: React.FC<ResumePreviewStepProps> = ({
                 <span className="text-xs text-slate-400">Compiling 1-page ATS layout</span>
               </div>
             )}
-            <iframe
-              key={pdfTimestamp}
-              src={getPdfViewUrl(optimized.resume_id) + `?t=${pdfTimestamp}`}
-              className="w-full h-[950px] rounded-xl border border-slate-800 bg-white"
-              title="Resume PDF Visual Preview"
-            />
+
+            {previewMode === 'interactive' && previewPages.length > 0 ? (
+              <div className="w-full flex flex-col items-center space-y-4">
+                {previewPages.map((pg) => (
+                  <div
+                    key={pg.page_number}
+                    className="relative w-full max-w-[820px] bg-white rounded-lg shadow-2xl overflow-hidden border border-slate-700"
+                    style={{ aspectRatio: `${pg.width} / ${pg.height}` }}
+                  >
+                    <img
+                      src={pg.image_data_url}
+                      alt={`Resume Page ${pg.page_number}`}
+                      className="w-full h-full object-contain block select-none"
+                    />
+                    {pg.links.map((lnk, idx) => (
+                      <a
+                        key={`${pg.page_number}-${idx}-${lnk.uri}`}
+                        href={lnk.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={`Open ${lnk.uri} in new tab ↗`}
+                        style={{
+                          left: `${lnk.left_pct}%`,
+                          top: `${lnk.top_pct}%`,
+                          width: `${lnk.width_pct}%`,
+                          height: `${lnk.height_pct}%`,
+                        }}
+                        className="absolute z-10 cursor-pointer rounded hover:bg-blue-500/15 hover:ring-2 hover:ring-blue-500/60 transition-all"
+                      />
+                    ))}
+                  </div>
+                ))}
+                {loadingPreview && (
+                  <span className="text-xs text-slate-400">Refreshing preview...</span>
+                )}
+              </div>
+            ) : (
+              <iframe
+                key={pdfTimestamp}
+                src={getPdfViewUrl(optimized.resume_id) + `?t=${pdfTimestamp}`}
+                className="w-full h-[950px] rounded-xl border border-slate-800 bg-white"
+                title="Resume PDF Visual Preview"
+              />
+            )}
           </div>
         </div>
       )}

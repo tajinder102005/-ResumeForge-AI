@@ -58,3 +58,17 @@ def escape_latex(text: str) -> str:
         text = text.replace(old, new)
         
     return text
+
+
+def escape_latex_url(url: str) -> str:
+    """
+    Sanitize a URL for use inside LaTeX \\href{URL}{label}.
+    Unlike normal text, underscores (_) and tildes (~) must NOT be escaped
+    into \\_ or \\textasciitilde{} inside hyperref URLs.
+    """
+    if not url:
+        return ""
+    u = url.strip()
+    for ch, esc in [("%", r"\%"), ("#", r"\#"), ("&", r"\&")]:
+        u = u.replace(ch, esc)
+    return u

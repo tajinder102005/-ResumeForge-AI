@@ -99,6 +99,30 @@ export function getPdfViewUrl(resume_id: string): string {
   return `${API_BASE}/api/view/pdf/${resume_id}`;
 }
 
+export interface PdfPreviewLink {
+  uri: string;
+  left_pct: number;
+  top_pct: number;
+  width_pct: number;
+  height_pct: number;
+}
+
+export interface PdfPreviewPage {
+  page_number: number;
+  width: number;
+  height: number;
+  image_data_url: string;
+  links: PdfPreviewLink[];
+}
+
+export async function fetchPdfPreviewPages(resume_id: string, ts?: number): Promise<PdfPreviewPage[]> {
+  const q = ts ? `?t=${ts}` : '';
+  const res = await fetch(`${API_BASE}/api/preview/pages/${resume_id}${q}`);
+  if (!res.ok) throw new Error('Failed to load interactive PDF preview');
+  const data = await res.json();
+  return data.pages || [];
+}
+
 export function getTexDownloadUrl(resume_id: string): string {
   return `${API_BASE}/api/download/tex/${resume_id}`;
 }

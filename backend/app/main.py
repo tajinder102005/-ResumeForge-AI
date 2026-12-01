@@ -1,6 +1,8 @@
+import base64
 import io
 import logging
 import shutil
+import pymupdf
 from pathlib import Path
 from typing import Dict, Any, Optional, List
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, BackgroundTasks
@@ -436,6 +438,57 @@ async def view_pdf(resume_id: str):
             "Expires": "0"
         }
     )
+
+
+@app.get("/api/preview/pages/{resume_id}")
+async def preview_pdf_pages(resume_id: str):
+    """
+    Renders high-DPI PNG page images plus exact percentage link hotspot rectangles
+    so hyperlinks inside the resume preview ALWAYS open cleanly in a new browser tab
+    (avoiding Chrome/Edge iframe PDFium traps).
+    """
+    pdf_path = settings.STORAGE_DIR / "pdfs" / f"{resume_id}.pdf"
+    if not pdf_path.exists():
+        optimized = OPTIMIZED_RESUME_STORE.get(resume_id) or DatabaseService.get_optimized_resume(resume_id)
+        if optimized and optimized.latex_code:
+            LatexCompiler.compile_latex(optimized.latex_code, resume_id, optimized)
+    if not pdf_path.exists():
+        raise HTTPException(status_code=404, detail="PDF not found. Please generate the resume first.")
+
+    pages_out = []
+    with pymupdf.open(str(pdf_path)) as doc:
+        for idx, page in enumerate(doc):
+            rect = page.rect
+            w = float(rect.width) or 612.0
+            h = float(rect.height) or 792.0
+            pix = page.get_pixmap(matrix=pymupdf.Matrix(2.2, 2.2), alpha=False)
+            img_b64 = base64.b64encode(pix.tobytes("png")).decode("ascii")
+
+            links = []
+            for lnk in page.get_links():
+                uri = (lnk.get("uri") or "").strip()
+                r = lnk.get("from")
+                if not uri or r is None:
+                    continue
+                if not uri.lower().startswith(("http://", "https://", "mailto:")):
+                    uri = f"https://{uri}"
+                links.append({
+                    "uri": uri,
+                    "left_pct": max(0.0, (float(r.x0) / w) * 100.0 - 0.3),
+                    "top_pct": max(0.0, (float(r.y0) / h) * 100.0 - 0.25),
+                    "width_pct": min(100.0, ((float(r.x1 - r.x0)) / w) * 100.0 + 0.6),
+                    "height_pct": min(100.0, ((float(r.y1 - r.y0)) / h) * 100.0 + 0.5),
+                })
+
+            pages_out.append({
+                "page_number": idx + 1,
+                "width": w,
+                "height": h,
+                "image_data_url": f"data:image/png;base64,{img_b64}",
+                "links": links,
+            })
+
+    return {"pages": pages_out}
 
 
 @app.get("/api/download/pdf/{resume_id}")

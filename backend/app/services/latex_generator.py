@@ -2,7 +2,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from backend.app.config import settings
 from backend.app.models.optimization import OptimizedResume
-from backend.app.utils.text_cleaning import escape_latex
+from backend.app.utils.text_cleaning import escape_latex, escape_latex_url
 
 # Common Preamble Snippets
 FA_COMMON = r"""\usepackage{fontawesome5}
@@ -520,13 +520,13 @@ class LatexGenerator:
 
         line2_items = []
         if linkedin_url:
-            line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{LinkedIn}}")
+            line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex_url(linkedin_url)}}}{{LinkedIn}}")
         if github_url:
-            line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
+            line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex_url(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{Coding Profile}}")
+            line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex_url(leetcode_url)}}}{{Coding Profile}}")
         if portfolio_url:
-            line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
+            line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex_url(portfolio_url)}}}{{Portfolio}}")
 
         sep = " \\quad{\\color{iconblue}\\textbar}\\quad "
         if line1_items or line2_items:
@@ -558,13 +558,13 @@ class LatexGenerator:
 
         photo_line2_items = []
         if linkedin_url:
-            photo_line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex(linkedin_url)}}}{{LinkedIn}}")
+            photo_line2_items.append(f"\\iconlink{{\\faLinkedin}}{{{escape_latex_url(linkedin_url)}}}{{LinkedIn}}")
         if github_url:
-            photo_line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex(github_url)}}}{{GitHub}}")
+            photo_line2_items.append(f"\\iconlink{{\\faGithub}}{{{escape_latex_url(github_url)}}}{{GitHub}}")
         if leetcode_url:
-            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex(leetcode_url)}}}{{Coding Profile}}")
+            photo_line2_items.append(f"\\iconlink{{\\faCode}}{{{escape_latex_url(leetcode_url)}}}{{Coding Profile}}")
         if portfolio_url:
-            photo_line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex(portfolio_url)}}}{{Portfolio}}")
+            photo_line2_items.append(f"\\iconlink{{\\faGlobe}}{{{escape_latex_url(portfolio_url)}}}{{Portfolio}}")
 
         photo_sep = " \\quad{\\color{pipesep}\\textbar}\\quad "
         photo_contact_parts = []
@@ -653,13 +653,13 @@ class LatexGenerator:
         if email_esc:
             sb_contacts.append(f"{{\\color{{accentgold}}\\faEnvelope}}\\, \\href{{mailto:{email_esc}}}{{{email_esc}}}\\\\[4pt]")
         if linkedin_url:
-            sb_contacts.append(f"{{\\color{{accentgold}}\\faLinkedin}}\\, \\href{{{escape_latex(linkedin_url)}}}{{LinkedIn}}\\\\[4pt]")
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faLinkedin}}\\, \\href{{{escape_latex_url(linkedin_url)}}}{{LinkedIn}}\\\\[4pt]")
         if github_url:
-            sb_contacts.append(f"{{\\color{{accentgold}}\\faGithub}}\\, \\href{{{escape_latex(github_url)}}}{{GitHub}}\\\\[4pt]")
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faGithub}}\\, \\href{{{escape_latex_url(github_url)}}}{{GitHub}}\\\\[4pt]")
         if leetcode_url:
-            sb_contacts.append(f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex(leetcode_url)}}}{{Coding Profile}}\\\\[4pt]")
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faCode}}\\, \\href{{{escape_latex_url(leetcode_url)}}}{{Coding Profile}}\\\\[4pt]")
         if portfolio_url:
-            sb_contacts.append(f"{{\\color{{accentgold}}\\faGlobe}}\\, \\href{{{escape_latex(portfolio_url)}}}{{Portfolio}}\\\\[4pt]")
+            sb_contacts.append(f"{{\\color{{accentgold}}\\faGlobe}}\\, \\href{{{escape_latex_url(portfolio_url)}}}{{Portfolio}}\\\\[4pt]")
         sidebar_contact = "\n".join(sb_contacts)
 
         # Avatar Block (for sidebar_photo)
@@ -827,10 +827,10 @@ class LatexGenerator:
         tex = tex.replace("__PHONE__", phone_esc)
         tex = tex.replace("__EMAIL__", email_esc)
         tex = tex.replace("__PHOTO_CONTACT_LINES__", photo_contact_lines)
-        tex = tex.replace("__LINKEDIN_URL__", escape_latex(linkedin_url))
-        tex = tex.replace("__GITHUB_URL__", escape_latex(github_url))
-        tex = tex.replace("__LEETCODE_URL__", escape_latex(leetcode_url))
-        tex = tex.replace("__PORTFOLIO_URL__", escape_latex(portfolio_url))
+        tex = tex.replace("__LINKEDIN_URL__", escape_latex_url(linkedin_url))
+        tex = tex.replace("__GITHUB_URL__", escape_latex_url(github_url))
+        tex = tex.replace("__LEETCODE_URL__", escape_latex_url(leetcode_url))
+        tex = tex.replace("__PORTFOLIO_URL__", escape_latex_url(portfolio_url))
         tex = tex.replace("__AVATAR_BLOCK__", avatar_block)
         tex = tex.replace("__SUMMARY__", summary_esc)
 

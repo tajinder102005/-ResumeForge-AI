@@ -108,7 +108,9 @@ class AIService:
         def is_valid_portfolio(url: Optional[str]) -> bool:
             if not url or not isinstance(url, str):
                 return False
-            u_low = url.lower()
+            u_low = url.strip().lower()
+            if "." not in u_low or u_low in ("portfolio", "website", "link", "none", "n/a"):
+                return False
             if any(junk in u_low for junk in TECH_JUNK_URLS):
                 return False
             if any(domain in u_low for domain in ["linkedin.com", "github.com", "leetcode.com"]):
